@@ -50,7 +50,7 @@ Lahore, Pakistan consistently ranks among the world's most polluted cities, with
 
 ### Data Pipeline
 - **AQI data**: LahoreAir uses up to 400 days of hourly Open-Meteo PM2.5 estimates. It converts them to AQI points for a consistent target across training and evaluation. Scores measure agreement with these estimates. A separate evaluation against ground monitoring stations would establish local measurement accuracy.
-- **Weather data**: Open-Meteo supplies archived NOAA GFS forecasts for training and evaluation, and the latest GFS forecasts for live predictions. During backtesting, LahoreAir uses archived runs initialized at least six hours before each AQI forecast issue time.
+- **Weather data**: Open-Meteo supplies NOAA GFS forecast runs initialized at least six hours before each AQI issue time. The backtest and live forecasts use the same lead-time offsets. The latest GFS forecast can cover temporary gaps in the archived runs.
 - **Fallback**: Open-Meteo supplies the 72-hour air-quality forecast when the local model or its required inputs are unavailable. WAQI can supply current readings when configured.
 - **Caching**: AQI, weather, and model results are stored in SQLite (`backend/data/lahoreair.db`). The backend prepares the forecast at startup and refreshes it in the background when fewer than 66 future hourly points remain. The dashboard checks again automatically if the forecast is temporarily unavailable.
 

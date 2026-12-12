@@ -169,6 +169,30 @@ def cache_openmeteo_forecast(now):
     db.cache_forecast(forecast.dropna(), 'Open-Meteo')
 
 
+def live_model_forecast(aqi, issued_at, name, estimator):
+    end = issued_at + timedelta(hours=FORECAST_HOURS)
+    issue = pd.DatetimeIndex([pd.Timestamp(issued_at).floor('h')])
+    start_date = (issued_at - timedelta(days=1)).date().isoformat()
+    end_date = end.date().isoformat()
+    weather = data_fetch.fetch_openmeteo_weather_runs(start_date, end_date)
+    for archived in (True, False):
+        if not archived:
+            weather = data_fetch.fetch_openmeteo_weather_forecast()
+        if weather.empty:
+            continue
+        features = preprocess.forecast_features(aqi, issue, weather, archived=archived)
+        inputs = features[[*BASELINES.values(), *preprocess.WEATHER_COLUMNS[:3]]]
+        if inputs.isna().any().any():
+            continue
+        with threadpool_limits(limits=1):
+            values = blend_predictions(features, *estimator) if name == BLEND else predict(features, name, estimator)
+        if np.isfinite(values).all():
+            return pd.DataFrame({'ds': features['valid_at'], 'yhat': values})
+
+    logger.warning('AQI model is missing required recent AQI or forecast weather for this issue')
+    return pd.DataFrame()
+
+
 def refresh_forecast(force=False):
     """Publish hourly forecasts and periodically rebuild the backtested model."""
     global _last_refresh_attempt
@@ -211,18 +235,10 @@ def refresh_forecast(force=False):
         if path.exists() and not aqi.empty:
             try:
                 name, estimator = joblib.load(path)
-                weather = data_fetch.fetch_openmeteo_weather_forecast()
-                if not weather.empty:
-                    issue = pd.DatetimeIndex([pd.Timestamp.utcnow().tz_localize(None).floor('h')])
-                    features = preprocess.forecast_features(aqi, issue, weather, archived=False)
-                    inputs = features[[*BASELINES.values(), *preprocess.WEATHER_COLUMNS[:3]]]
-                    if inputs.notna().all().all():
-                        with threadpool_limits(limits=1):
-                            values = blend_predictions(features, *estimator) if name == BLEND else predict(features, name, estimator)
-                            forecast = pd.DataFrame({'ds': features['valid_at'], 'yhat': values})
-                        if np.isfinite(values).all():
-                            db.cache_forecast(forecast, name)
-                            return
+                forecast = live_model_forecast(aqi, datetime.utcnow(), name, estimator)
+                if not forecast.empty:
+                    db.cache_forecast(forecast, name)
+                    return
             except Exception:
                 logger.exception('Could not serve the local AQI model')
         cache_openmeteo_forecast(datetime.utcnow())
