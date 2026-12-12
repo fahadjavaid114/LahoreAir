@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-smog-900 text-gray-100 font-sans;
+  }
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-smog-800 rounded-2xl p-6 border border-smog-600;
+  }
+  .card-sm {
+    @apply bg-smog-800 rounded-xl p-4 border border-smog-600;
+  }
+  .aqi-badge {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-full font-semibold text-sm;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #1a1d27; }
+::-webkit-scrollbar-thumb { background: #3a3f54; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #4a5066; }
+
+/* Recharts tooltip */
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: #242736 !important;
+  border: 1px solid #3a3f54 !important;
+  border-radius: 8px !important;
+  color: #e2e8f0 !important;
+}
