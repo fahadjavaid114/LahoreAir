@@ -132,8 +132,8 @@ def cache_forecast(df: pd.DataFrame, model_name: str):
                 (
                     str(row['ds']),
                     float(row['yhat']),
-                    float(row.get('yhat_lower', row['yhat'])),
-                    float(row.get('yhat_upper', row['yhat'])),
+                    float(row['yhat_lower']) if pd.notna(row.get('yhat_lower')) else None,
+                    float(row['yhat_upper']) if pd.notna(row.get('yhat_upper')) else None,
                     model_name,
                     now,
                 )

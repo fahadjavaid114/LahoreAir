@@ -83,6 +83,19 @@ def update_prophet_forecast(model, weather_forecast_df):
     db.cache_forecast(forecast_df, 'Prophet')
     return forecast_df
 
+def cache_openmeteo_forecast():
+    now = datetime.utcnow()
+    end = now + timedelta(hours=72)
+    aqi = data_fetch.fetch_openmeteo_air_quality(now.date().isoformat(), end.date().isoformat())
+    if aqi.empty:
+        return
+
+    timestamps = pd.to_datetime(aqi['timestamp'])
+    upcoming = timestamps.between(now, end, inclusive='right')
+    forecast = aqi.loc[upcoming, ['aqi']].rename(columns={'aqi': 'yhat'})
+    forecast['ds'] = timestamps.loc[upcoming]
+    db.cache_forecast(forecast.dropna(), 'Open-Meteo')
+
 def train_and_evaluate(df, weather_forecast_df):
     """Main pipeline for training and evaluation."""
     if df.empty:
@@ -160,10 +173,19 @@ def refresh_forecast(force=False):
         _last_refresh_attempt = monotonic()
         data_fetch.run_full_data_fetch()
         weather_future = db.get_weather_forecast()
-        if force or is_model_stale():
-            train_and_evaluate(preprocess.load_training_data(days=90), weather_future)
-        else:
-            update_prophet_forecast(load_prophet_model(), weather_future)
+        forecast = None
+        try:
+            if force or is_model_stale():
+                _, _, forecast = train_and_evaluate(preprocess.load_training_data(days=90), weather_future)
+            else:
+                forecast = update_prophet_forecast(load_prophet_model(), weather_future)
+        except Exception:
+            logger.exception('Prophet forecast refresh failed')
+            if (pd.to_datetime(db.get_forecast()['created_at']) >= now).any():
+                return
+
+        if forecast is None or forecast.empty:
+            cache_openmeteo_forecast()
     except Exception:
         logger.exception('Failed to refresh the AQI forecast')
     finally:

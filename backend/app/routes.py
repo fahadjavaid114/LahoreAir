@@ -159,8 +159,9 @@ def get_forecast(background_tasks: BackgroundTasks, hours: int = Query(72, le=16
         item = {
             'timestamp': row['timestamp'],
             'yhat': max(0, row['yhat']),
-            'yhat_lower': max(0, row['yhat_lower']),
-            'yhat_upper': max(0, row['yhat_upper']),
+            'yhat_lower': max(0, row['yhat_lower']) if pd.notna(row['yhat_lower']) else None,
+            'yhat_upper': max(0, row['yhat_upper']) if pd.notna(row['yhat_upper']) else None,
+            'model_name': row['model_name'],
         }
         item.update(info)
         results.append(item)

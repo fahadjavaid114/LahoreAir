@@ -175,7 +175,7 @@ docker compose up --build
 | GET | `/api/health` | Health check |
 | GET | `/api/current` | Current AQI, weather, category, recommendation |
 | GET | `/api/history?days=7` | Historical AQI + weather (max 30 days) |
-| GET | `/api/forecast?hours=72` | AQI forecast with confidence intervals |
+| GET | `/api/forecast?hours=72` | Prophet AQI forecast with uncertainty bounds or Open-Meteo AQI forecast when Prophet is unavailable |
 | GET | `/api/metrics` | Model evaluation metrics (MAE, RMSE) |
 | GET | `/api/refresh` | Manually trigger data fetch + model retrain |
 

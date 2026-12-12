@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, ReferenceLine
+  ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea
 } from 'recharts';
 import { format } from 'date-fns';
 import { getAQIInfo } from '../api';
@@ -56,6 +56,9 @@ const ForecastChart = ({ data }) => {
   return (
     <div className="card w-full h-[450px]">
       <h3 className="text-xl font-semibold mb-6 text-gray-200">72-Hour AQI Forecast</h3>
+      {data[0].model_name === 'Open-Meteo' && (
+        <p className="-mt-4 mb-2 text-sm text-gray-400">Source: Open-Meteo air quality forecast</p>
+      )}
       <div className="w-full h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -109,9 +112,6 @@ const ForecastChart = ({ data }) => {
               dot={false}
               activeDot={{ r: 6, fill: '#60a5fa', stroke: '#1a1d27', strokeWidth: 2 }}
             />
-            
-            <ReferenceLine x={data[0]?.ds} stroke="#cbd5e1" strokeDasharray="3 3" label={{ position: 'top', value: 'Now', fill: '#cbd5e1', fontSize: 12 }} />
-
           </ComposedChart>
         </ResponsiveContainer>
       </div>
