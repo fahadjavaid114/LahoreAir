@@ -2,6 +2,8 @@ import pandas as pd
 from datetime import datetime, timedelta
 from . import db
 
+PROPHET_REGRESSORS = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m']
+
 def load_training_data(days=90):
     """Load AQI and weather from DB, merge on hourly timestamp."""
     aqi_df = db.get_all_aqi_for_training(days)
@@ -25,7 +27,8 @@ def load_training_data(days=90):
     )
     
     # Interpolate missing values
-    merged = merged.interpolate(limit=3)
+    numeric_columns = merged.select_dtypes(include='number').columns
+    merged[numeric_columns] = merged[numeric_columns].interpolate(limit=3, limit_area='inside')
     merged = merged.dropna(subset=['aqi'])
     return merged
 
@@ -61,8 +64,7 @@ def get_prophet_dataframe(df):
     cols = ['ds']
     if 'y' in df.columns:
         cols.append('y')
-    regressors = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m']
-    for r in regressors:
+    for r in PROPHET_REGRESSORS:
         if r in df.columns:
             cols.append(r)
     return df[cols].copy()
@@ -88,29 +90,10 @@ def get_rf_features_target(df):
 def prepare_forecast_future(weather_forecast_df, periods=72):
     """Create future dataframe for Prophet based on weather forecast."""
     if weather_forecast_df.empty:
-        # Fallback to generating timestamps
-        now = datetime.utcnow().replace(minute=0, second=0, microsecond=0)
-        timestamps = [now + timedelta(hours=i) for i in range(periods)]
-        return pd.DataFrame({'ds': timestamps})
-        
+        return pd.DataFrame()
+
+    now = datetime.utcnow()
     df = weather_forecast_df.copy()
     df['ds'] = pd.to_datetime(df['timestamp'])
-    df = df.sort_values('ds').reset_index(drop=True)
-    
-    if len(df) > periods:
-        df = df.head(periods)
-    elif len(df) < periods:
-        # Extend with last known values
-        last_row = df.iloc[-1].copy()
-        needed = periods - len(df)
-        last_time = last_row['ds']
-        
-        new_rows = []
-        for i in range(1, needed + 1):
-            row = last_row.copy()
-            row['ds'] = last_time + timedelta(hours=i)
-            new_rows.append(row)
-            
-        df = pd.concat([df, pd.DataFrame(new_rows)], ignore_index=True)
-        
-    return df
+    upcoming = df['ds'].between(now, now + timedelta(hours=periods), inclusive='right')
+    return df.loc[upcoming].dropna(subset=PROPHET_REGRESSORS).sort_values('ds')

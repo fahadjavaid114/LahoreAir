@@ -38,7 +38,14 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 const ForecastChart = ({ data }) => {
-  if (!data || data.length === 0) return <div className="card h-80 flex items-center justify-center">No forecast data available.</div>;
+  if (!data?.length) {
+    return (
+      <div className="card">
+        <h3 className="text-xl font-semibold mb-6 text-gray-200">72-Hour AQI Forecast</h3>
+        <p className="py-8 text-center text-gray-400">Forecast data is unavailable. The dashboard will check again automatically.</p>
+      </div>
+    );
+  }
 
   // Find max value to scale chart appropriately
   const maxVal = Math.max(
@@ -54,7 +61,7 @@ const ForecastChart = ({ data }) => {
           <ComposedChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#2e3245" vertical={false} />
             <XAxis 
-              dataKey="ds" 
+              dataKey="timestamp"
               tickFormatter={(tick) => format(new Date(tick), 'MMM d, HH:mm')}
               stroke="#6b7280"
               tick={{ fill: '#9ca3af', fontSize: 11 }}

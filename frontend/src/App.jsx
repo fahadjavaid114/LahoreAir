@@ -13,7 +13,7 @@ function App() {
     current: null,
     history: [],
     forecast: [],
-    metrics: {}
+    metrics: []
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -27,7 +27,7 @@ function App() {
         getCurrentAQI().catch(e => { console.error("Current AQI error", e); return null; }),
         getHistory(7).catch(e => { console.error("History error", e); return []; }),
         getForecast(72).catch(e => { console.error("Forecast error", e); return []; }),
-        getMetrics().catch(e => { console.error("Metrics error", e); return {}; })
+        getMetrics().catch(e => { console.error("Metrics error", e); return []; })
       ]);
 
       setData({
@@ -48,15 +48,19 @@ function App() {
 
   useEffect(() => {
     fetchAllData();
-    
-    // Auto-refresh every 10 minutes
+  }, [fetchAllData]);
+
+  const hasForecast = data.forecast.length > 0;
+
+  useEffect(() => {
+    const refreshInterval = hasForecast ? 10 * 60 * 1000 : 30 * 1000;
     const interval = setInterval(() => {
       setRefreshing(true);
       fetchAllData();
-    }, 10 * 60 * 1000);
+    }, refreshInterval);
     
     return () => clearInterval(interval);
-  }, [fetchAllData]);
+  }, [fetchAllData, hasForecast]);
 
   const handleManualRefresh = async () => {
     setRefreshing(true);

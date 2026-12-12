@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info, Loader } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { format } from 'date-fns';
 
 const MetricsCard = ({ metrics }) => {
@@ -24,11 +24,8 @@ const MetricsCard = ({ metrics }) => {
         </div>
       </div>
 
-      {!metrics || Object.keys(metrics).length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-8 text-gray-400">
-          <Loader className="w-8 h-8 animate-spin mb-3 text-smog-500" />
-          <p>Training models...</p>
-        </div>
+      {!metrics.length ? (
+        <p className="py-8 text-center text-gray-400">Model scores are unavailable. The dashboard will check again automatically.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -41,30 +38,16 @@ const MetricsCard = ({ metrics }) => {
               </tr>
             </thead>
             <tbody>
-              <tr className="border-b border-smog-700/50 hover:bg-smog-700/20 transition-colors">
-                <td className="py-4 px-4 font-medium text-gray-200">Prophet</td>
-                <td className={`py-4 px-4 font-bold ${getScoreColor(metrics.prophet?.mae)}`}>
-                  {metrics.prophet?.mae ? metrics.prophet.mae.toFixed(2) : '--'}
-                </td>
-                <td className={`py-4 px-4 font-bold ${getScoreColor(metrics.prophet?.rmse)}`}>
-                  {metrics.prophet?.rmse ? metrics.prophet.rmse.toFixed(2) : '--'}
-                </td>
-                <td className="py-4 px-4 text-sm text-gray-500">
-                  {metrics.prophet?.last_trained ? format(new Date(metrics.prophet.last_trained), 'MMM d, HH:mm') : '--'}
-                </td>
-              </tr>
-              <tr className="hover:bg-smog-700/20 transition-colors">
-                <td className="py-4 px-4 font-medium text-gray-200">Random Forest</td>
-                <td className={`py-4 px-4 font-bold ${getScoreColor(metrics.rf?.mae)}`}>
-                  {metrics.rf?.mae ? metrics.rf.mae.toFixed(2) : '--'}
-                </td>
-                <td className={`py-4 px-4 font-bold ${getScoreColor(metrics.rf?.rmse)}`}>
-                  {metrics.rf?.rmse ? metrics.rf.rmse.toFixed(2) : '--'}
-                </td>
-                <td className="py-4 px-4 text-sm text-gray-500">
-                  {metrics.rf?.last_trained ? format(new Date(metrics.rf.last_trained), 'MMM d, HH:mm') : '--'}
-                </td>
-              </tr>
+              {metrics.map(({ model_name, mae, rmse, trained_at }) => (
+                <tr key={model_name} className="border-b border-smog-700/50 last:border-b-0 hover:bg-smog-700/20 transition-colors">
+                  <td className="py-4 px-4 font-medium text-gray-200">{model_name === 'RandomForest' ? 'Random Forest' : model_name}</td>
+                  <td className={`py-4 px-4 font-bold ${getScoreColor(mae)}`}>{mae?.toFixed(2) ?? '--'}</td>
+                  <td className={`py-4 px-4 font-bold ${getScoreColor(rmse)}`}>{rmse?.toFixed(2) ?? '--'}</td>
+                  <td className="py-4 px-4 text-sm text-gray-400">
+                    {trained_at ? format(new Date(`${trained_at}Z`), 'MMM d, HH:mm') : '--'}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

@@ -155,24 +155,26 @@ def cache_metrics(model_name: str, mae: float, rmse: float):
         conn.close()
 
 def get_aqi_history(days: int = 7) -> pd.DataFrame:
-    cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
+    now = datetime.utcnow()
+    cutoff = (now - timedelta(days=days)).isoformat()
     conn = get_connection()
     try:
         df = pd.read_sql_query(
-            'SELECT * FROM aqi_measurements WHERE timestamp >= ? ORDER BY timestamp',
-            conn, params=(cutoff,)
+            'SELECT * FROM aqi_measurements WHERE timestamp BETWEEN ? AND ? ORDER BY timestamp',
+            conn, params=(cutoff, now.isoformat())
         )
         return df
     finally:
         conn.close()
 
 def get_weather_history(days: int = 7) -> pd.DataFrame:
-    cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
+    now = datetime.utcnow()
+    cutoff = (now - timedelta(days=days)).isoformat()
     conn = get_connection()
     try:
         df = pd.read_sql_query(
-            'SELECT * FROM weather_data WHERE timestamp >= ? AND is_forecast=0 ORDER BY timestamp',
-            conn, params=(cutoff,)
+            'SELECT * FROM weather_data WHERE timestamp BETWEEN ? AND ? AND is_forecast=0 ORDER BY timestamp',
+            conn, params=(cutoff, now.isoformat())
         )
         return df
     finally:
@@ -197,32 +199,22 @@ def get_metrics() -> list:
         conn.close()
 
 def get_all_aqi_for_training(days: int = 90) -> pd.DataFrame:
-    cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
+    now = datetime.utcnow()
+    cutoff = (now - timedelta(days=days)).isoformat()
     conn = get_connection()
     try:
         df = pd.read_sql_query(
             """SELECT timestamp, aqi, pm25 FROM aqi_measurements
-               WHERE timestamp >= ?
+               WHERE timestamp BETWEEN ? AND ?
                ORDER BY timestamp""",
-            conn, params=(cutoff,)
+            conn, params=(cutoff, now.isoformat())
         )
         return df
     finally:
         conn.close()
 
 def get_all_weather_for_training(days: int = 90) -> pd.DataFrame:
-    cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
-    conn = get_connection()
-    try:
-        df = pd.read_sql_query(
-            """SELECT * FROM weather_data
-               WHERE timestamp >= ?
-               ORDER BY timestamp""",
-            conn, params=(cutoff,)
-        )
-        return df
-    finally:
-        conn.close()
+    return get_weather_history(days)
 
 def get_weather_forecast() -> pd.DataFrame:
     conn = get_connection()
@@ -231,21 +223,5 @@ def get_weather_forecast() -> pd.DataFrame:
             'SELECT * FROM weather_data WHERE is_forecast=1 ORDER BY timestamp',
             conn
         )
-    finally:
-        conn.close()
-
-def is_data_fresh(table: str, max_age_hours: float = 6.0) -> bool:
-    """Check if the most recent row in a table is within max_age_hours."""
-    conn = get_connection()
-    try:
-        cursor = conn.execute(f'SELECT MAX(timestamp) as latest FROM {table}')
-        row = cursor.fetchone()
-        if not row or not row['latest']:
-            return False
-        latest = datetime.fromisoformat(str(row['latest']).replace('Z', '+00:00').split('+')[0])
-        age_hours = (datetime.utcnow() - latest).total_seconds() / 3600
-        return age_hours <= max_age_hours
-    except Exception:
-        return False
     finally:
         conn.close()

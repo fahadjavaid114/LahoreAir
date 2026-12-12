@@ -52,7 +52,7 @@ Lahore, Pakistan consistently ranks among the world's most polluted cities, with
 - **AQI data**: Open-Meteo Air Quality API provides hourly PM2.5 concentrations globally (including Lahore). PM2.5 is converted to US EPA AQI using the standard linear interpolation formula across EPA breakpoints.
 - **Weather data**: Open-Meteo historical and forecast APIs provide hourly temperature, humidity, wind speed, and wind direction — all strong predictors of air quality.
 - **Fallback**: OpenAQ v3 API for cross-validation; WAQI API for real-time current readings.
-- **Caching**: All fetched data is stored in a local SQLite database (`backend/data/lahoreair.db`) and refreshed automatically every 12 hours.
+- **Caching**: AQI, weather, and model results are stored in SQLite (`backend/data/lahoreair.db`). The backend prepares the forecast at startup and refreshes it in the background when fewer than 66 future hourly points remain. The dashboard checks again automatically if the forecast is temporarily unavailable.
 
 ### Feature Engineering
 | Feature | Description |

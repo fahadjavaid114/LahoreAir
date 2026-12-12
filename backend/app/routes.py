@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, Query, BackgroundTasks
 from . import db, data_fetch, model as ml_model
 import pandas as pd
 from datetime import datetime, timedelta
@@ -86,7 +86,7 @@ def get_current():
         latest = history_df.iloc[-1]
         current["aqi"] = latest["aqi"]
         current["pm25"] = latest["pm25"]
-        current["last_updated"] = latest["timestamp"]
+        current["last_updated"] = f'{latest["timestamp"]}Z'
         
     if not weather_df.empty:
         latest_w = weather_df.iloc[-1]
@@ -116,13 +116,14 @@ def get_history(days: int = Query(7, le=30)):
             aqi_df.sort_values('timestamp'),
             weather_df.sort_values('timestamp'),
             on='timestamp',
-            direction='nearest'
+            direction='nearest',
+            tolerance=pd.Timedelta(hours=1)
         )
     else:
         merged = aqi_df
         
     merged['timestamp'] = merged['timestamp'].dt.strftime('%Y-%m-%dT%H:%M:%SZ')
-    merged = merged.where(pd.notnull(merged), None)
+    merged = merged.astype(object).where(merged.notna(), None)
     
     # Select relevant columns
     cols = ['timestamp', 'aqi', 'pm25']
@@ -132,15 +133,10 @@ def get_history(days: int = Query(7, le=30)):
             
     return merged[cols].to_dict(orient='records')
 
-def background_retrain():
-    data_fetch.run_full_data_fetch()
-    ml_model.get_cached_forecast_or_retrain()
-
 @router.get("/forecast")
 def get_forecast(background_tasks: BackgroundTasks, hours: int = Query(72, le=168)):
-    if ml_model.is_model_stale(max_age_hours=24):
-        background_tasks.add_task(background_retrain)
-        
+    background_tasks.add_task(ml_model.refresh_forecast)
+
     forecast_df = db.get_forecast()
     if forecast_df.empty:
         return []
@@ -177,5 +173,5 @@ def get_metrics():
 
 @router.api_route("/refresh", methods=["GET", "POST"])
 def refresh_data(background_tasks: BackgroundTasks):
-    background_tasks.add_task(background_retrain)
+    background_tasks.add_task(ml_model.refresh_forecast, force=True)
     return {"status": "refresh_started", "message": "Data fetch and model retrain triggered in background"}

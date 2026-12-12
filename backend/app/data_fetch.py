@@ -156,7 +156,9 @@ def fetch_waqi_current(token):
 def fetch_openaq_lahore(days=90):
     """Fetch data from OpenAQ v3 API as secondary source."""
     api_key = os.getenv("OPENAQ_API_KEY")
-    headers = {"X-API-Key": api_key} if api_key else {}
+    if not api_key:
+        return pd.DataFrame()
+    headers = {"X-API-Key": api_key}
     
     locations_url = "https://api.openaq.org/v3/locations?city=Lahore&country_id=PK&limit=10"
     try:
@@ -214,6 +216,7 @@ def run_full_data_fetch():
     logger.info("Fetching Open-Meteo Weather forecast...")
     forecast_df = fetch_openmeteo_weather_forecast()
     if not forecast_df.empty:
+        forecast_df = forecast_df[forecast_df['timestamp'] > end_dt.isoformat()]
         db.cache_weather(forecast_df, is_forecast=True)
         
     # Optional OpenAQ fetch

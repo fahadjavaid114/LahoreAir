@@ -20,11 +20,11 @@ const CustomTooltip = ({ active, payload, label }) => {
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm mt-3">
           <span className="text-gray-400">PM2.5:</span>
-          <span className="text-gray-200 font-medium">{data.pm25 ? data.pm25.toFixed(1) : '--'}</span>
+          <span className="text-gray-200 font-medium">{Number.isFinite(data.pm25) ? data.pm25.toFixed(1) : '--'}</span>
           <span className="text-gray-400">Temp:</span>
-          <span className="text-gray-200 font-medium">{data.temperature ? `${Math.round(data.temperature)}°C` : '--'}</span>
+          <span className="text-gray-200 font-medium">{Number.isFinite(data.temperature_2m) ? `${Math.round(data.temperature_2m)}°C` : '--'}</span>
           <span className="text-gray-400">Humidity:</span>
-          <span className="text-gray-200 font-medium">{data.humidity ? `${Math.round(data.humidity)}%` : '--'}</span>
+          <span className="text-gray-200 font-medium">{Number.isFinite(data.relative_humidity_2m) ? `${Math.round(data.relative_humidity_2m)}%` : '--'}</span>
         </div>
       </div>
     );

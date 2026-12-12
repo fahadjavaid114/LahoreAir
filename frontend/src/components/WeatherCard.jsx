@@ -11,7 +11,7 @@ const getWindDirection = (degrees) => {
 const WeatherCard = ({ weather }) => {
   if (!weather) return <div className="card h-full flex items-center justify-center">Loading Weather...</div>;
 
-  const { temperature, humidity, windSpeed, windDirection } = weather;
+  const { temperature, humidity, wind_speed, wind_direction } = weather;
 
   return (
     <div className="card h-full flex flex-col">
@@ -22,25 +22,25 @@ const WeatherCard = ({ weather }) => {
       <div className="grid grid-cols-2 gap-4 flex-1">
         <div className="bg-smog-900/50 p-4 rounded-xl flex flex-col items-center justify-center border border-smog-700/50">
           <Thermometer className="w-8 h-8 text-orange-400 mb-2" />
-          <div className="text-2xl font-bold text-gray-100">{temperature !== undefined ? `${Math.round(temperature)}°C` : '--'}</div>
+          <div className="text-2xl font-bold text-gray-100">{Number.isFinite(temperature) ? `${Math.round(temperature)}°C` : '--'}</div>
           <div className="text-xs text-gray-500 mt-1">Temperature</div>
         </div>
 
         <div className="bg-smog-900/50 p-4 rounded-xl flex flex-col items-center justify-center border border-smog-700/50">
           <Droplets className="w-8 h-8 text-blue-400 mb-2" />
-          <div className="text-2xl font-bold text-gray-100">{humidity !== undefined ? `${Math.round(humidity)}%` : '--'}</div>
+          <div className="text-2xl font-bold text-gray-100">{Number.isFinite(humidity) ? `${Math.round(humidity)}%` : '--'}</div>
           <div className="text-xs text-gray-500 mt-1">Humidity</div>
         </div>
 
         <div className="bg-smog-900/50 p-4 rounded-xl flex flex-col items-center justify-center border border-smog-700/50">
           <Wind className="w-8 h-8 text-teal-400 mb-2" />
-          <div className="text-2xl font-bold text-gray-100">{windSpeed !== undefined ? `${Math.round(windSpeed)} km/h` : '--'}</div>
+          <div className="text-2xl font-bold text-gray-100">{Number.isFinite(wind_speed) ? `${Math.round(wind_speed)} km/h` : '--'}</div>
           <div className="text-xs text-gray-500 mt-1">Wind Speed</div>
         </div>
 
         <div className="bg-smog-900/50 p-4 rounded-xl flex flex-col items-center justify-center border border-smog-700/50">
           <Compass className="w-8 h-8 text-purple-400 mb-2" />
-          <div className="text-2xl font-bold text-gray-100">{windDirection !== undefined ? getWindDirection(windDirection) : '--'}</div>
+          <div className="text-2xl font-bold text-gray-100">{Number.isFinite(wind_direction) ? getWindDirection(wind_direction) : '--'}</div>
           <div className="text-xs text-gray-500 mt-1">Wind Direction</div>
         </div>
       </div>
