@@ -178,8 +178,6 @@ function App() {
           <p>© {new Date().getFullYear()} LahoreAir. All rights reserved.</p>
           <div className="flex gap-4 mt-4 sm:mt-0">
             <span>Data sources: Open-Meteo, OpenAQ</span>
-            <span>·</span>
-            <span>Model: Prophet + Random Forest</span>
           </div>
         </div>
       </footer>

@@ -1,6 +1,6 @@
 """
 db.py — SQLite caching layer for LahoreAir.
-Tables: aqi_measurements, weather_data, model_metrics, aqi_forecasts
+Tables: aqi_measurements, weather_data, forecast_evaluation, aqi_forecasts
 """
 import sqlite3
 import pandas as pd
@@ -43,13 +43,17 @@ def init_db():
                 precipitation REAL,
                 is_forecast INTEGER DEFAULT 0
             );
-            CREATE TABLE IF NOT EXISTS model_metrics (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+            CREATE TABLE IF NOT EXISTS forecast_evaluation (
                 model_name TEXT NOT NULL,
-                mae REAL,
-                rmse REAL,
-                trained_at TEXT,
-                UNIQUE(model_name)
+                horizon_hours INTEGER NOT NULL,
+                samples INTEGER NOT NULL,
+                mae REAL NOT NULL,
+                rmse REAL NOT NULL,
+                selected INTEGER NOT NULL,
+                evaluation_start TEXT NOT NULL,
+                evaluation_end TEXT NOT NULL,
+                trained_at TEXT NOT NULL,
+                PRIMARY KEY(model_name, horizon_hours)
             );
             CREATE TABLE IF NOT EXISTS aqi_forecasts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -142,13 +146,24 @@ def cache_forecast(df: pd.DataFrame, model_name: str):
     finally:
         conn.close()
 
-def cache_metrics(model_name: str, mae: float, rmse: float):
+def cache_evaluation(scores, test_start, latest):
     conn = get_connection()
     try:
-        conn.execute(
-            """INSERT OR REPLACE INTO model_metrics (model_name, mae, rmse, trained_at)
-               VALUES (?, ?, ?, ?)""",
-            (model_name, mae, rmse, datetime.utcnow().isoformat())
+        metadata = {
+            'evaluation_start': test_start.isoformat(),
+            'evaluation_end': latest.isoformat(),
+            'trained_at': datetime.utcnow().isoformat(),
+        }
+        conn.execute('DELETE FROM forecast_evaluation')
+        conn.executemany(
+            """INSERT INTO forecast_evaluation (
+                   model_name, horizon_hours, samples, mae, rmse, selected,
+                   evaluation_start, evaluation_end, trained_at
+               ) VALUES (
+                   :model_name, :horizon_hours, :samples, :mae, :rmse, :selected,
+                   :evaluation_start, :evaluation_end, :trained_at
+               )""",
+            [score | metadata for score in scores],
         )
         conn.commit()
     finally:
@@ -193,7 +208,9 @@ def get_forecast() -> pd.DataFrame:
 def get_metrics() -> list:
     conn = get_connection()
     try:
-        cursor = conn.execute('SELECT * FROM model_metrics')
+        cursor = conn.execute(
+            'SELECT * FROM forecast_evaluation ORDER BY horizon_hours, selected DESC, mae'
+        )
         return [dict(r) for r in cursor.fetchall()]
     finally:
         conn.close()
@@ -205,23 +222,10 @@ def get_all_aqi_for_training(days: int = 90) -> pd.DataFrame:
     try:
         df = pd.read_sql_query(
             """SELECT timestamp, aqi, pm25 FROM aqi_measurements
-               WHERE timestamp BETWEEN ? AND ?
+               WHERE source = 'openmeteo' AND timestamp BETWEEN ? AND ?
                ORDER BY timestamp""",
             conn, params=(cutoff, now.isoformat())
         )
         return df
-    finally:
-        conn.close()
-
-def get_all_weather_for_training(days: int = 90) -> pd.DataFrame:
-    return get_weather_history(days)
-
-def get_weather_forecast() -> pd.DataFrame:
-    conn = get_connection()
-    try:
-        return pd.read_sql_query(
-            'SELECT * FROM weather_data WHERE is_forecast=1 ORDER BY timestamp',
-            conn
-        )
     finally:
         conn.close()

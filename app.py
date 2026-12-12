@@ -93,23 +93,26 @@ else:
 
     # Forecast Chart
     if forecast:
-        st.subheader("🔮 72-Hour AQI Forecast (Prophet Model)")
+        st.subheader("72-hour AQI forecast")
         df_fore = pd.DataFrame(forecast)
         if "timestamp" in df_fore.columns and "yhat" in df_fore.columns:
             df_fore["timestamp"] = pd.to_datetime(df_fore["timestamp"])
-            st.line_chart(df_fore.set_index("timestamp")[["yhat", "yhat_lower", "yhat_upper"]])
+            st.caption(f"Source: {forecast[0].get('model_name', 'LahoreAir')}")
+            forecasts = df_fore.set_index("timestamp")[["yhat", "yhat_lower", "yhat_upper"]]
+            st.line_chart(forecasts.dropna(axis="columns", how="all"))
 
     # Model Evaluation Metrics
     if metrics:
-        st.subheader("📊 Model Evaluation Metrics")
+        st.subheader("Forecast accuracy")
         df_metr = pd.DataFrame(metrics)
-        st.dataframe(df_metr[["model_name", "mae", "rmse", "trained_at"]], use_container_width=True)
+        columns = ["model_name", "horizon_hours", "samples", "mae", "rmse"]
+        st.dataframe(df_metr[[column for column in columns if column in df_metr]], hide_index=True)
 
 st.sidebar.title("About LahoreAir")
 st.sidebar.info("""
 **LahoreAir** monitors and forecasts Air Quality Index (AQI) for Lahore and the Punjab region.
 
 - **Data Sources:** Open-Meteo Air Quality & Weather APIs, OpenAQ, WAQI
-- **Models:** Facebook Prophet (with weather regressors) & Random Forest Regressor
+- **Forecasts:** Regression models and a forecast blend compared with simple AQI baselines
 - **Stack:** FastAPI, React (Vite) + Tailwind CSS, Streamlit
 """)

@@ -3,7 +3,7 @@ import pandas as pd
 from datetime import datetime, timedelta
 import logging
 import os
-from . import db
+from . import db, preprocess
 
 logger = logging.getLogger(__name__)
 
@@ -98,36 +98,46 @@ def fetch_openmeteo_weather_historical(start_date, end_date):
         return pd.DataFrame()
 
 def fetch_openmeteo_weather_forecast():
-    """Fetch 7-day weather forecast from Open-Meteo."""
-    url = "https://api.open-meteo.com/v1/forecast"
+    """Fetch NOAA GFS weather forecasts and recent hours for rolling features."""
+    return fetch_gfs_weather(
+        "https://api.open-meteo.com/v1/forecast",
+        hourly=",".join(preprocess.WEATHER_COLUMNS),
+        past_days=1,
+        forecast_days=4,
+    )
+
+
+def fetch_openmeteo_weather_runs(start_date, end_date):
+    """Fetch weather forecasts at fixed offsets for historical forecast issues."""
+    columns = [
+        f"{name}_previous_day{day}"
+        for day in preprocess.WEATHER_ARCHIVE_DAYS
+        for name in preprocess.WEATHER_COLUMNS
+    ]
+    return fetch_gfs_weather(
+        "https://previous-runs-api.open-meteo.com/v1/forecast",
+        hourly=",".join(columns),
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+
+def fetch_gfs_weather(url, **query):
     params = {
         "latitude": 31.5497,
         "longitude": 74.3436,
-        "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation",
-        "timezone": "UTC"
+        "timezone": "UTC",
+        "models": "gfs_global",
+        **query,
     }
-    
     try:
-        response = requests.get(url, params=params, timeout=15)
+        response = requests.get(url, params=params, timeout=25)
         response.raise_for_status()
-        data = response.json()
-        
-        if "hourly" not in data:
-            return pd.DataFrame()
-            
-        df = pd.DataFrame({
-            "timestamp": data["hourly"]["time"],
-            "temperature_2m": data["hourly"]["temperature_2m"],
-            "relative_humidity_2m": data["hourly"]["relative_humidity_2m"],
-            "wind_speed_10m": data["hourly"]["wind_speed_10m"],
-            "wind_direction_10m": data["hourly"]["wind_direction_10m"],
-            "precipitation": data["hourly"]["precipitation"]
-        })
-        
-        df['timestamp'] = pd.to_datetime(df['timestamp']).dt.strftime('%Y-%m-%dT%H:%M:%S')
-        return df
-    except Exception as e:
-        logger.error(f"Error fetching Open-Meteo weather forecast: {e}")
+        weather = pd.DataFrame(response.json()["hourly"])
+        weather.index = pd.to_datetime(weather.pop("time"))
+        return weather.sort_index().asfreq('h')
+    except (requests.RequestException, KeyError, ValueError):
+        logger.exception("Error fetching Open-Meteo GFS weather")
         return pd.DataFrame()
 
 def fetch_waqi_current(token):
@@ -195,10 +205,10 @@ def fetch_openaq_lahore(days=90):
         logger.error(f"Error fetching OpenAQ: {e}")
         return pd.DataFrame()
 
-def run_full_data_fetch():
+def run_full_data_fetch(days=90):
     """Orchestrate data fetching and caching."""
     end_dt = datetime.utcnow()
-    start_dt = end_dt - timedelta(days=90)
+    start_dt = end_dt - timedelta(days=days)
     
     start_str = start_dt.strftime('%Y-%m-%d')
     end_str = end_dt.strftime('%Y-%m-%d')
@@ -209,15 +219,10 @@ def run_full_data_fetch():
         db.cache_aqi(aqi_df, source='openmeteo')
         
     logger.info("Fetching Open-Meteo Weather history...")
-    weather_df = fetch_openmeteo_weather_historical(start_str, end_str)
+    weather_start = (end_dt - timedelta(days=min(days, 31))).date().isoformat()
+    weather_df = fetch_openmeteo_weather_historical(weather_start, end_str)
     if not weather_df.empty:
         db.cache_weather(weather_df, is_forecast=False)
-        
-    logger.info("Fetching Open-Meteo Weather forecast...")
-    forecast_df = fetch_openmeteo_weather_forecast()
-    if not forecast_df.empty:
-        forecast_df = forecast_df[forecast_df['timestamp'] > end_dt.isoformat()]
-        db.cache_weather(forecast_df, is_forecast=True)
         
     # Optional OpenAQ fetch
     logger.info("Fetching OpenAQ data...")
@@ -229,5 +234,4 @@ def run_full_data_fetch():
         "status": "success",
         "aqi_records_fetched": len(aqi_df),
         "weather_records_fetched": len(weather_df),
-        "forecast_records_fetched": len(forecast_df)
     }

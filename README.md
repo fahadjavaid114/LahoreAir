@@ -15,8 +15,8 @@
 
 Lahore, Pakistan consistently ranks among the world's most polluted cities, with air quality plummeting during the winter smog season (October–January) due to crop burning, vehicle emissions, brick kilns, and low wind conditions. This project provides a data-driven, publicly accessible dashboard that:
 
-1. **Ingests real historical AQI data** from open APIs (Open-Meteo Air Quality, OpenAQ)
-2. **Trains a time-series forecasting model** (Facebook Prophet + weather features, with a Random Forest for comparison)
+1. **Ingests historical air-quality estimates** from Open-Meteo, with optional OpenAQ and WAQI data
+2. **Backtests hourly forecasts** from statistical and machine-learning models against simple AQI baselines
 3. **Displays a live, interactive dashboard** with color-coded AQI levels, smog alerts, and health recommendations
 4. **Forecasts the next 24–72 hours** of AQI to help residents make informed outdoor activity decisions
 
@@ -37,8 +37,8 @@ Lahore, Pakistan consistently ranks among the world's most polluted cities, with
 │  └─────────────┘    │  │  Cache  │ │    │  │  Charts        │ │ │
 │                     │  └─────────┘ │    │  │  Alerts        │ │ │
 │                     │  ┌─────────┐ │    │  └────────────────┘ │ │
-│                     │  │Prophet  │ │    └─────────────────────┘ │
-│                     │  │   +RF   │ │                             │
+│                     │  │ AQI     │ │    └─────────────────────┘ │
+│                     │  │ models  │ │                             │
 │                     │  └─────────┘ │                             │
 │                     └──────────────┘                             │
 └─────────────────────────────────────────────────────────────────┘
@@ -49,38 +49,24 @@ Lahore, Pakistan consistently ranks among the world's most polluted cities, with
 ## 🔬 Model Approach
 
 ### Data Pipeline
-- **AQI data**: Open-Meteo Air Quality API provides hourly PM2.5 concentrations globally (including Lahore). PM2.5 is converted to US EPA AQI using the standard linear interpolation formula across EPA breakpoints.
-- **Weather data**: Open-Meteo historical and forecast APIs provide hourly temperature, humidity, wind speed, and wind direction — all strong predictors of air quality.
-- **Fallback**: OpenAQ v3 API for cross-validation; WAQI API for real-time current readings.
+- **AQI data**: LahoreAir uses up to 400 days of hourly Open-Meteo PM2.5 estimates. It converts them to AQI points for a consistent target across training and evaluation. Scores measure agreement with these estimates. A separate evaluation against ground monitoring stations would establish local measurement accuracy.
+- **Weather data**: Open-Meteo supplies archived NOAA GFS forecasts for training and evaluation, and the latest GFS forecasts for live predictions. During backtesting, LahoreAir uses archived runs initialized at least six hours before each AQI forecast issue time.
+- **Fallback**: Open-Meteo supplies the 72-hour air-quality forecast when the local model or its required inputs are unavailable. WAQI can supply current readings when configured.
 - **Caching**: AQI, weather, and model results are stored in SQLite (`backend/data/lahoreair.db`). The backend prepares the forecast at startup and refreshes it in the background when fewer than 66 future hourly points remain. The dashboard checks again automatically if the forecast is temporarily unavailable.
 
 ### Feature Engineering
 | Feature | Description |
 |---|---|
-| `pm25` | PM2.5 concentration (μg/m³) |
-| `aqi` | Derived US EPA AQI from PM2.5 |
-| `temperature_2m` | Hourly temperature at 2m (°C) |
-| `relative_humidity_2m` | Relative humidity (%) |
-| `wind_speed_10m` | Wind speed at 10m (km/h) |
-| `wind_direction_10m` | Wind direction (degrees) |
-| `hour_of_day` | Hour 0–23 |
-| `day_of_week` | Day 0–6 |
-| `is_weekend` | Binary flag |
-| `rolling_24h_aqi` | 24h rolling average AQI |
-| `humidity_wind_interaction` | Humidity × wind speed |
+| Recent AQI | Lags and rolling averages through the hour before the forecast issue |
+| Daily AQI pattern | Most recent estimate at the target's local hour and its recent seven-day mean |
+| Lead time and local hour | Forecast step from 1 to 72 and the target hour in Lahore |
+| Forecast weather | Temperature, humidity, wind speed and components, recent wind, and accumulated rain |
 
 ### Models
 
-**Model 1: Prophet with Weather Regressors (Primary)**
-- Facebook Prophet captures daily and weekly seasonality
-- Weather variables (temperature, humidity, wind speed) added as extra regressors
-- Produces probabilistic forecasts with confidence intervals (yhat_lower, yhat_upper)
-- Evaluated using MAE and RMSE on a held-out 14-day test set
+Ridge Regression, Random Forest, and Gradient Boosting predict the difference from a recent AQI average for the same local hour. The forecast blend combines those predictions and simple baselines using lead-time weights learned on a chronological validation block.
 
-**Model 2: Random Forest Regressor (Comparison)**
-- Trained on the full feature matrix
-- Same train/test split as Prophet
-- Useful as a non-parametric baseline to compare against
+The validation block selects the method. A later evaluation block scores all methods against persistence, the last available estimate for the same local hour, and the recent average for that hour. The backtest only includes issue dates with a 72-hour target window. The dashboard reports errors at 6, 24, 48, and 72 hours. The chosen method is then fitted on the latest available history for live forecasts.
 
 ### AQI Scale (US EPA Standard)
 | AQI | Category | Color | Health Impact |
@@ -130,8 +116,8 @@ uvicorn app.main:app --reload --port 8000
 
 The backend will automatically:
 1. Initialize the SQLite database
-2. Fetch 90 days of historical AQI + weather data from Open-Meteo
-3. Train the Prophet and Random Forest models
+2. Fetch historical AQI estimates and archived weather forecasts from Open-Meteo
+3. Compare the forecasting methods and prepare the selected method in the background
 4. Start serving the API at `http://localhost:8000`
 
 **Frontend:**
@@ -175,9 +161,9 @@ docker compose up --build
 | GET | `/api/health` | Health check |
 | GET | `/api/current` | Current AQI, weather, category, recommendation |
 | GET | `/api/history?days=7` | Historical AQI + weather (max 30 days) |
-| GET | `/api/forecast?hours=72` | Prophet AQI forecast with uncertainty bounds or Open-Meteo AQI forecast when Prophet is unavailable |
-| GET | `/api/metrics` | Model evaluation metrics (MAE, RMSE) |
-| GET | `/api/refresh` | Manually trigger data fetch + model retrain |
+| GET | `/api/forecast?hours=72` | Hourly AQI predictions with the serving method |
+| GET | `/api/metrics` | MAE, RMSE, sample count, and evaluation dates by method and lead time |
+| GET | `/api/refresh` | Request a background data and forecast refresh |
 
 ### Example: `/api/current`
 ```json
@@ -203,8 +189,9 @@ docker compose up --build
   {
     "timestamp": "2024-01-15T09:00:00",
     "yhat": 195.2,
-    "yhat_lower": 162.1,
-    "yhat_upper": 228.3,
+    "yhat_lower": null,
+    "yhat_upper": null,
+    "model_name": "Forecast Blend",
     "category": "Unhealthy",
     "color": "#FF0000"
   },
@@ -224,7 +211,7 @@ LahoreAir/
 │   │   ├── main.py          # FastAPI app, CORS, lifespan startup
 │   │   ├── data_fetch.py    # Open-Meteo, OpenAQ, WAQI API calls
 │   │   ├── preprocess.py    # Data cleaning, merging, feature engineering
-│   │   ├── model.py         # Prophet + RF training, inference, evaluation
+│   │   ├── model.py         # Backtesting, model selection, and hourly inference
 │   │   ├── routes.py        # /api/* endpoints
 │   │   └── db.py            # SQLite caching layer
 │   ├── data/                # SQLite DB + CSV cache (gitignored)
@@ -293,14 +280,16 @@ The app works without any API keys — Open-Meteo requires no authentication and
 
 ## 📊 Model Performance
 
-Model performance is displayed live on the dashboard. Typical metrics for Lahore AQI:
+The dashboard reports MAE and RMSE in AQI points, with the sample count and dates for each forecast horizon. Compare methods at the same horizon. The forecast chart identifies the model or data source currently serving predictions.
 
-| Model | MAE | RMSE |
-|---|---|---|
-| Prophet (with weather regressors) | ~25–45 | ~35–65 |
-| Random Forest | ~20–40 | ~30–55 |
+The forecast blend was selected in both of these backtests. Each 72-hour comparison used 73 forecast issue times.
 
-*Performance varies with data quality and season. Winter (Oct–Jan) is harder to forecast due to rapid smog buildup.*
+| Evaluation period | Blend MAE | Blend RMSE | Best simple baseline MAE |
+|---|---:|---:|---:|
+| Nov 21–Dec 12, 2026 | 33.47 | 42.94 | 47.60 |
+| Feb 22–Mar 15, 2026 | 20.57 | 25.93 | 25.13 |
+
+Run the same evaluation locally in [the model exploration notebook](notebooks/model_exploration.ipynb).
 
 ---
 

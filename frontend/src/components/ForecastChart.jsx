@@ -52,13 +52,14 @@ const ForecastChart = ({ data }) => {
     500,
     ...data.map(d => d.yhat_upper || d.yhat || 0)
   );
+  const source = data[0].model_name === 'Open-Meteo'
+    ? 'Open-Meteo air quality forecast'
+    : data[0].model_name;
 
   return (
     <div className="card w-full h-[450px]">
       <h3 className="text-xl font-semibold mb-6 text-gray-200">72-Hour AQI Forecast</h3>
-      {data[0].model_name === 'Open-Meteo' && (
-        <p className="-mt-4 mb-2 text-sm text-gray-400">Source: Open-Meteo air quality forecast</p>
-      )}
+      {source && <p className="-mt-4 mb-2 text-sm text-gray-400">Source: {source}</p>}
       <div className="w-full h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

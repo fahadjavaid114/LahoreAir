@@ -1,56 +1,64 @@
-import React from 'react';
-import { Info } from 'lucide-react';
+import { useState } from 'react';
 import { format } from 'date-fns';
 
 const MetricsCard = ({ metrics }) => {
-  const getScoreColor = (value) => {
-    if (value === null || value === undefined) return 'text-gray-500';
-    if (value < 30) return 'text-green-400';
-    if (value < 60) return 'text-yellow-400';
-    return 'text-red-400';
-  };
+  const [horizon, setHorizon] = useState(24);
+  const horizons = [...new Set(metrics.map(row => row.horizon_hours).filter(Number.isInteger))]
+    .sort((a, b) => a - b);
+  const activeHorizon = horizons.includes(horizon) ? horizon : horizons[0];
+  const scores = activeHorizon === undefined ? [] : metrics.filter(row => row.horizon_hours === activeHorizon);
+  const summary = scores[0];
 
   return (
     <div className="card w-full">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="text-xl font-semibold text-gray-200">Model Performance</h3>
-        <div className="group relative cursor-help">
-          <Info className="w-5 h-5 text-gray-400 hover:text-gray-200 transition-colors" />
-          <div className="absolute right-0 bottom-full mb-2 w-64 p-3 bg-smog-700 text-xs text-gray-300 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-xl border border-smog-600">
-            <p className="mb-1"><strong className="text-gray-100">MAE (Mean Absolute Error):</strong> Average absolute difference between predicted and actual AQI.</p>
-            <p><strong className="text-gray-100">RMSE (Root Mean Square Error):</strong> Measures standard deviation of prediction errors. Penalizes larger errors more.</p>
-            <p className="mt-1 italic text-gray-400">Lower values are better.</p>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h3 className="text-xl font-semibold text-gray-200">Forecast Accuracy</h3>
+        {summary && (
+          <label className="flex items-center gap-2 text-sm text-gray-400">
+            Lead time
+            <select
+              value={activeHorizon}
+              onChange={event => setHorizon(Number(event.target.value))}
+              className="rounded-lg border border-smog-600 bg-smog-900 p-2 text-gray-200"
+            >
+              {horizons.map(hours => <option key={hours} value={hours}>{hours} hours ahead</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
-      {!metrics.length ? (
-        <p className="py-8 text-center text-gray-400">Model scores are unavailable. The dashboard will check again automatically.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-smog-700">
-                <th className="py-3 px-4 text-sm font-medium text-gray-400">Model</th>
-                <th className="py-3 px-4 text-sm font-medium text-gray-400">MAE</th>
-                <th className="py-3 px-4 text-sm font-medium text-gray-400">RMSE</th>
-                <th className="py-3 px-4 text-sm font-medium text-gray-400">Last Trained</th>
-              </tr>
-            </thead>
-            <tbody>
-              {metrics.map(({ model_name, mae, rmse, trained_at }) => (
-                <tr key={model_name} className="border-b border-smog-700/50 last:border-b-0 hover:bg-smog-700/20 transition-colors">
-                  <td className="py-4 px-4 font-medium text-gray-200">{model_name === 'RandomForest' ? 'Random Forest' : model_name}</td>
-                  <td className={`py-4 px-4 font-bold ${getScoreColor(mae)}`}>{mae?.toFixed(2) ?? '--'}</td>
-                  <td className={`py-4 px-4 font-bold ${getScoreColor(rmse)}`}>{rmse?.toFixed(2) ?? '--'}</td>
-                  <td className="py-4 px-4 text-sm text-gray-400">
-                    {trained_at ? format(new Date(`${trained_at}Z`), 'MMM d, HH:mm') : '--'}
-                  </td>
+      {summary ? (
+        <>
+          <p className="mb-4 text-sm text-gray-400">
+            {summary.samples} forecast times from {format(new Date(`${summary.evaluation_start}Z`), 'MMM d')} to {format(new Date(`${summary.evaluation_end}Z`), 'MMM d')}.
+            Errors are in AQI points. Lower is better.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-smog-700 text-sm text-gray-400">
+                  <th scope="col" className="py-3 pr-4 font-medium">Method</th>
+                  <th scope="col" className="py-3 pr-4 font-medium"><abbr title="Mean absolute error">MAE</abbr></th>
+                  <th scope="col" className="py-3 font-medium"><abbr title="Root mean squared error">RMSE</abbr></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {scores.map(({ model_name, mae, rmse, selected }) => (
+                  <tr key={model_name} className="border-b border-smog-700/50 last:border-b-0">
+                    <th scope="row" className="py-3 pr-4 font-medium text-gray-200">
+                      {model_name}
+                      {Boolean(selected) && <span className="block text-xs text-blue-400">Selected on validation</span>}
+                    </th>
+                    <td className="py-3 pr-4 tabular-nums">{mae.toFixed(2)}</td>
+                    <td className="py-3 tabular-nums">{rmse.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <p className="py-8 text-center text-gray-400">Backtest scores will appear when the evaluation is ready.</p>
       )}
     </div>
   );

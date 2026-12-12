@@ -134,7 +134,7 @@ def get_history(days: int = Query(7, le=30)):
     return merged[cols].to_dict(orient='records')
 
 @router.get("/forecast")
-def get_forecast(background_tasks: BackgroundTasks, hours: int = Query(72, le=168)):
+def get_forecast(background_tasks: BackgroundTasks, hours: int = Query(72, ge=1, le=168)):
     background_tasks.add_task(ml_model.refresh_forecast)
 
     forecast_df = db.get_forecast()
@@ -175,4 +175,4 @@ def get_metrics():
 @router.api_route("/refresh", methods=["GET", "POST"])
 def refresh_data(background_tasks: BackgroundTasks):
     background_tasks.add_task(ml_model.refresh_forecast, force=True)
-    return {"status": "refresh_started", "message": "Data fetch and model retrain triggered in background"}
+    return {"status": "refresh_started", "message": "Data and forecast refresh started in the background"}
