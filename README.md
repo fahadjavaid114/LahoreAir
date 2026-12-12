@@ -1,5 +1,7 @@
 # 🌫️ LahoreAir — AQI Forecasting Dashboard
 
+**[Open the live dashboard](https://lahoreair-frontend.onrender.com)**
+
 **Real-time Air Quality Index (AQI) monitoring and 72-hour forecasting for Punjab, Pakistan (Lahore)**
 
 [![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python)](https://python.org)
@@ -92,14 +94,19 @@ Lahore, Pakistan consistently ranks among the world's most polluted cities, with
 
 ---
 
-## 🚀 Running Locally
+## 🚀 Using LahoreAir
 
-### Prerequisites
+### Method 1 — Open the live app
+
+Open the [LahoreAir dashboard](https://lahoreair-frontend.onrender.com) in your browser. Render hosts the dashboard and its [FastAPI backend](https://lahoreair-backend.onrender.com/docs). No local setup is required.
+
+### Method 2 — Run locally with Python and Node.js
+
+Prerequisites
+
 - Python 3.11+
 - Node.js 18+
 - pip and npm
-
-### Method 1: Manual (Development)
 
 **Backend:**
 ```bash
@@ -142,7 +149,9 @@ Open `http://localhost:5173` in your browser.
 
 ---
 
-### Method 2: Docker Compose (Single Command)
+### Method 3 — Run locally with Docker Compose
+
+Install Docker with the Compose plugin, then run these commands from the repository root.
 
 ```bash
 # Copy env file
@@ -150,7 +159,7 @@ copy .env.example .env
 # Edit .env if needed
 
 # Start everything
-docker-compose up --build
+docker compose up --build
 ```
 
 - Frontend: `http://localhost:5173`

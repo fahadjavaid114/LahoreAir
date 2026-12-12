@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { RefreshCw, Wind, MapPin, Activity, AlertCircle } from 'lucide-react'
+import { RefreshCw, Wind, MapPin, Activity, AlertCircle, Github } from 'lucide-react'
 import { getCurrentAQI, getHistory, getForecast, getMetrics, refreshData } from './api'
 import AlertBanner from './components/AlertBanner'
 import CurrentAQICard from './components/CurrentAQICard'
@@ -95,6 +95,16 @@ function App() {
               <h1 className="font-bold text-xl leading-tight">LahoreAir</h1>
               <p className="text-xs text-gray-400 hidden sm:block">AQI Forecasting Dashboard · Punjab, Pakistan</p>
             </div>
+            <a
+              href="https://github.com/fahadjavaid114/LahoreAir"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LahoreAir on GitHub (opens in a new tab)"
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-smog-600 bg-smog-800 p-2 text-sm transition-colors hover:bg-smog-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+            >
+              <Github className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">GitHub</span>
+            </a>
           </div>
           
           <div className="flex items-center gap-4">
